@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0; padding: 16px; background: #111; color: #fff; text-align: center;
+    }
+    .badge {
+      display: inline-block; padding: 6px 14px; border-radius: 20px;
+      font-weight: 700; font-size: 14px; letter-spacing: 0.5px; margin-bottom: 12px;
+      background: <?= gate === 'food' ? '#d97706' : '#2563eb' ?>;
+    }
+    #reader {
+      width: 100%; max-width: 400px; margin: 0 auto; border-radius: 12px; overflow: hidden;
+    }
+    #result {
+      max-width: 400px; margin: 16px auto; padding: 20px; border-radius: 12px;
+      display: none; font-size: 18px;
+    }
+    .ok { background: #15803d; border: 2px solid #4ade80; }
+    .err { background: #b91c1c; border: 2px solid #f87171; }
+    .loading { background: #374151; }
+    button {
+      margin-top: 14px; padding: 14px 26px; font-size: 16px; font-weight: 700;
+      border: none; border-radius: 8px; background: #fff; color: #111; cursor: pointer;
+    }
+    #startBtn {
+      background: #22c55e; color: #052e16; margin-bottom: 12px;
+    }
+    .manual-box {
+      max-width: 400px; margin: 20px auto 0; display: flex; gap: 8px;
+    }
+    .manual-box input {
+      flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #444;
+      background: #222; color: #fff; font-size: 16px; text-transform: uppercase;
+    }
+    .manual-box button {
+      margin-top: 0; padding: 12px 18px; background: #374151; color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="badge"><?= gate === 'food' ? '🍔 FOOD COUNTER SCANNER' : '🎧 DJ GATE SCANNER' ?></div>
+  <div>
+    <button id="startBtn" onclick="startCamera()">📷 Tap to Start Camera</button>
+  </div>
+  <div id="reader"></div>
+  <div id="result"></div>
+
+  <div class="manual-box">
+    <input type="text" id="manualCode" placeholder="Or type Pass ID..." maxlength="12" />
+    <button onclick="submitManual()">Check</button>
+  </div>
+
+  <script>
+    const GATE = "<?= gate ?>";
+    const resultBox = document.getElementById('result');
+    const startBtn = document.getElementById('startBtn');
+    let html5QrCode;
+    let isPaused = false;
+
+    function showStatus(type, title, detail) {
+      resultBox.className = type;
+      resultBox.style.display = 'block';
+      resultBox.innerHTML = `<div style="font-size:22px;font-weight:800;margin-bottom:6px;">${title}</div><div>${detail}</div>` +
+        (type !== 'loading' ? `<button onclick="resumeScanner()">Scan Next</button>` : '');
+    }
+
+    function processToken(code) {
+      if (isPaused) return;
+      isPaused = true;
+      try { html5QrCode.pause(true); } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate(100);
+
+      showStatus('loading', 'Checking...', 'Verifying pass in sheet...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          showStatus(res.ok ? 'ok' : 'err', res.title, res.detail);
+        })
+        .withFailureHandler(err => {
+          showStatus('err', 'Network Error', err.message || 'Check internet connection.');
+        })
+        .verifyScan(code, GATE);
+    }
+
+    function submitManual() {
+      const input = document.getElementById('manualCode');
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      processToken(val);
+    }
+
+    function resumeScanner() {
+      resultBox.style.display = 'none';
+      isPaused = false;
+      try { html5QrCode.resume(); } catch (e) {}
+    }
+
+    function startCamera() {
+      resultBox.style.display = 'none';
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("reader");
+      }
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        (decodedText) => processToken(decodedText)
+      ).then(() => {
+        startBtn.style.display = 'none';
+      }).catch(err => {
+        showStatus('err', 'Camera Blocked', 'Enable Camera for this site in browser settings, then tap Start Camera again. (' + err + ')');
+      });
+    }
+  </script>
+</body>
+</html>
