@@ -1,121 +1,199 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Event Gate Scanner</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      margin: 0; padding: 16px; background: #111; color: #fff; text-align: center;
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #111827;
+      color: #f9fafb;
     }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px 14px 32px; text-align: center; }
+    main { width: 100%; max-width: 440px; margin: 0 auto; }
+    h1 { margin: 18px 0 8px; font-size: 1.4rem; }
     .badge {
-      display: inline-block; padding: 6px 14px; border-radius: 20px;
-      font-weight: 700; font-size: 14px; letter-spacing: 0.5px; margin-bottom: 12px;
-      background: <?= gate === 'food' ? '#d97706' : '#2563eb' ?>;
+      display: inline-block;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: .9rem;
+      font-weight: 800;
+      letter-spacing: .04em;
     }
-    #reader {
-      width: 100%; max-width: 400px; margin: 0 auto; border-radius: 12px; overflow: hidden;
-    }
-    #result {
-      max-width: 400px; margin: 16px auto; padding: 20px; border-radius: 12px;
-      display: none; font-size: 18px;
-    }
-    .ok { background: #15803d; border: 2px solid #4ade80; }
-    .err { background: #b91c1c; border: 2px solid #f87171; }
-    .loading { background: #374151; }
+    .badge.dj { background: #1d4ed8; }
+    .badge.food { background: #b45309; }
+    .hint { margin: 0 auto 18px; color: #cbd5e1; font-size: .95rem; }
+    button, input { font: inherit; }
     button {
-      margin-top: 14px; padding: 14px 26px; font-size: 16px; font-weight: 700;
-      border: none; border-radius: 8px; background: #fff; color: #111; cursor: pointer;
+      min-height: 48px;
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 10px;
+      font-weight: 750;
+      cursor: pointer;
     }
-    #startBtn {
-      background: #22c55e; color: #052e16; margin-bottom: 12px;
+    button:disabled { cursor: wait; opacity: .7; }
+    #startBtn { margin: 0 0 14px; background: #22c55e; color: #052e16; }
+    #reader { width: 100%; max-width: 400px; margin: 0 auto; overflow: hidden; border-radius: 12px; }
+    #reader:empty { min-height: 0; }
+    #result {
+      display: none;
+      margin: 16px auto;
+      padding: 18px;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      text-align: left;
+      overflow-wrap: anywhere;
     }
-    .manual-box {
-      max-width: 400px; margin: 20px auto 0; display: flex; gap: 8px;
-    }
+    #result.ok { background: #14532d; border-color: #4ade80; }
+    #result.err { background: #7f1d1d; border-color: #f87171; }
+    #result.loading { background: #374151; border-color: #9ca3af; }
+    #resultTitle { margin: 0 0 6px; font-size: 1.25rem; }
+    #resultDetail { margin: 0; }
+    #nextBtn { display: none; margin-top: 16px; background: #f9fafb; color: #111827; }
+    .manual-box { display: flex; gap: 8px; margin: 20px auto 0; }
     .manual-box input {
-      flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #444;
-      background: #222; color: #fff; font-size: 16px; text-transform: uppercase;
+      min-width: 0;
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      background: #1f2937;
+      color: #fff;
+      text-transform: uppercase;
     }
-    .manual-box button {
-      margin-top: 0; padding: 12px 18px; background: #374151; color: #fff;
-    }
+    .manual-box button { background: #475569; color: #fff; }
+    .config-note { margin: 18px 0 0; color: #94a3b8; font-size: .8rem; }
   </style>
 </head>
 <body>
-  <div class="badge"><?= gate === 'food' ? '🍔 FOOD COUNTER SCANNER' : '🎧 DJ GATE SCANNER' ?></div>
-  <div>
-    <button id="startBtn" onclick="startCamera()">📷 Tap to Start Camera</button>
-  </div>
-  <div id="reader"></div>
-  <div id="result"></div>
+  <main>
+    <div id="gateBadge" class="badge">GATE SCANNER</div>
+    <h1>Event Ticket Scanner</h1>
+    <p class="hint">Scan a ticket QR code or enter its Pass ID manually.</p>
 
-  <div class="manual-box">
-    <input type="text" id="manualCode" placeholder="Or type Pass ID..." maxlength="12" />
-    <button onclick="submitManual()">Check</button>
-  </div>
+    <button id="startBtn" type="button">Tap to Start Camera</button>
+    <div id="reader"></div>
+
+    <section id="result" aria-live="polite">
+      <h2 id="resultTitle"></h2>
+      <p id="resultDetail"></p>
+      <button id="nextBtn" type="button">Scan Next</button>
+    </section>
+
+    <form id="manualForm" class="manual-box">
+      <input id="manualCode" type="text" placeholder="Enter Pass ID" maxlength="8"
+        autocomplete="off" autocapitalize="characters" aria-label="Pass ID">
+      <button type="submit">Check</button>
+    </form>
+
+    <p class="config-note">Before publishing, set API_URL in this file to your deployed Apps Script /exec URL.</p>
+  </main>
 
   <script>
-    const GATE = "<?= gate ?>";
-    const resultBox = document.getElementById('result');
-    const startBtn = document.getElementById('startBtn');
-    let html5QrCode;
-    let isPaused = false;
+    // Replace with the deployed Apps Script web app URL ending in /exec.
+    const API_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_EXEC_URL_HERE";
+    const params = new URLSearchParams(window.location.search);
+    const requestedGate = (params.get("gate") || "dj").toLowerCase();
+    const GATE = requestedGate === "food" ? "food" : "dj";
+    const badge = document.getElementById("gateBadge");
+    const resultBox = document.getElementById("result");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultDetail = document.getElementById("resultDetail");
+    const startBtn = document.getElementById("startBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const manualForm = document.getElementById("manualForm");
+    const manualCode = document.getElementById("manualCode");
 
-    function showStatus(type, title, detail) {
+    badge.textContent = GATE === "food" ? "FOOD COUNTER SCANNER" : "DJ GATE SCANNER";
+    badge.classList.add(GATE);
+
+    let scanner = null;
+    let cameraStarted = false;
+    let busy = false;
+
+    function showResult(type, title, detail, showNext) {
       resultBox.className = type;
-      resultBox.style.display = 'block';
-      resultBox.innerHTML = `<div style="font-size:22px;font-weight:800;margin-bottom:6px;">${title}</div><div>${detail}</div>` +
-        (type !== 'loading' ? `<button onclick="resumeScanner()">Scan Next</button>` : '');
+      resultTitle.textContent = title;
+      resultDetail.textContent = detail;
+      resultBox.style.display = "block";
+      nextBtn.style.display = showNext ? "inline-block" : "none";
     }
 
-    function processToken(code) {
-      if (isPaused) return;
-      isPaused = true;
-      try { html5QrCode.pause(true); } catch (e) {}
-      if (navigator.vibrate) navigator.vibrate(100);
-
-      showStatus('loading', 'Checking...', 'Verifying pass in sheet...');
-
-      google.script.run
-        .withSuccessHandler(res => {
-          showStatus(res.ok ? 'ok' : 'err', res.title, res.detail);
-        })
-        .withFailureHandler(err => {
-          showStatus('err', 'Network Error', err.message || 'Check internet connection.');
-        })
-        .verifyScan(code, GATE);
-    }
-
-    function submitManual() {
-      const input = document.getElementById('manualCode');
-      const val = input.value.trim();
-      if (!val) return;
-      input.value = '';
-      processToken(val);
-    }
-
-    function resumeScanner() {
-      resultBox.style.display = 'none';
-      isPaused = false;
-      try { html5QrCode.resume(); } catch (e) {}
-    }
-
-    function startCamera() {
-      resultBox.style.display = 'none';
-      if (!html5QrCode) {
-        html5QrCode = new Html5Qrcode("reader");
+    async function checkPass(rawToken) {
+      const token = rawToken.trim().toUpperCase();
+      if (!token || busy) return;
+      busy = true;
+      if (cameraStarted && scanner) {
+        try { scanner.pause(true); } catch (error) { /* Scanner may already be paused. */ }
       }
-      html5QrCode.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        (decodedText) => processToken(decodedText)
-      ).then(() => {
-        startBtn.style.display = 'none';
-      }).catch(err => {
-        showStatus('err', 'Camera Blocked', 'Enable Camera for this site in browser settings, then tap Start Camera again. (' + err + ')');
-      });
+      if (navigator.vibrate) navigator.vibrate(100);
+      showResult("loading", "Checking pass...", "Verifying with the registration sheet.", false);
+
+      try {
+        if (API_URL.indexOf("PASTE_YOUR_") === 0) {
+          throw new Error("Set API_URL to your deployed Apps Script /exec URL in index.html.");
+        }
+        const url = new URL(API_URL);
+        url.searchParams.set("token", token);
+        url.searchParams.set("gate", GATE);
+        const response = await fetch(url.toString(), { method: "GET", redirect: "follow" });
+        if (!response.ok) throw new Error("The scan service returned HTTP " + response.status + ".");
+        const data = await response.json();
+        showResult(data.ok ? "ok" : "err", data.title || "Scan result", data.detail || "", true);
+      } catch (error) {
+        showResult("err", "Could not verify pass", error.message || "Check the connection and try again.", true);
+      }
     }
+
+    startBtn.addEventListener("click", async function() {
+      if (cameraStarted) return;
+      if (typeof Html5Qrcode === "undefined") {
+        showResult("err", "Scanner unavailable", "Could not load the QR scanner library. Check your internet connection.", false);
+        return;
+      }
+      startBtn.disabled = true;
+      try {
+        scanner = new Html5Qrcode("reader");
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          function(decodedText) { checkPass(decodedText); }
+        );
+        cameraStarted = true;
+        startBtn.hidden = true;
+      } catch (error) {
+        showResult("err", "Camera unavailable", "Allow camera access, use HTTPS, then tap Start Camera again. " + error, false);
+      } finally {
+        startBtn.disabled = false;
+      }
+    });
+
+    manualForm.addEventListener("submit", function(event) {
+      event.preventDefault();
+      if (!manualCode.value.trim()) {
+        showResult("err", "Pass ID required", "Enter the 8-character Pass ID and try again.", true);
+        return;
+      }
+      checkPass(manualCode.value);
+    });
+
+    nextBtn.addEventListener("click", function() {
+      resultBox.style.display = "none";
+      manualCode.value = "";
+      busy = false;
+      if (cameraStarted && scanner) {
+        try { scanner.resume(); } catch (error) {
+          showResult("err", "Camera could not resume", "Tap Scan Next again or reload the page.", true);
+          busy = true;
+        }
+      }
+    });
   </script>
 </body>
 </html>
